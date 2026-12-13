@@ -24,4 +24,18 @@ class CustomerRepo:
         return item
 
     def delete(self, customer_id: int) -> bool:
-        return store.customers.pop(customer_id, None) is not None
+        if customer_id not in store.customers:
+            return False
+
+        has_rentals = any(
+            rental["customer_id"] == customer_id
+            for rental in store.rentals.values()
+        )
+
+        if has_rentals:
+            raise ValueError(
+                "Неможливо видалити клієнта, який має оренди"
+            )
+
+        del store.customers[customer_id]
+        return True
