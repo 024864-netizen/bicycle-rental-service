@@ -6,8 +6,23 @@ class BicycleService:
     def __init__(self, repo: BicycleRepo):
         self.repo = repo
 
-    def list_bicycles(self, limit: int, offset: int) -> list[dict]:
-        return self.repo.list(limit, offset)
+    def list_bicycles(
+        self,
+        brand: str | None = None,
+        year: int | None = None,
+        is_available: bool | None = None,
+        sort: str = "brand",
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[dict], int]:
+        return self.repo.list(
+            brand=brand,
+            year=year,
+            is_available=is_available,
+            sort=sort,
+            limit=limit,
+            offset=offset,
+        )
 
     def get_bicycle(self, bicycle_id: int) -> dict | None:
         return self.repo.get(bicycle_id)

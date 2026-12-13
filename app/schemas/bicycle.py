@@ -40,3 +40,32 @@ class BicyclePublic(BicycleBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+
+from typing import Literal
+
+
+class BicycleQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    brand: str | None = Field(default=None, min_length=2, max_length=50)
+    year: int | None = Field(default=None, ge=2000, le=2026)
+    is_available: bool | None = None
+
+    sort: Literal[
+        "brand",
+        "-brand",
+        "year",
+        "-year",
+        "price_per_day",
+        "-price_per_day",
+    ] = "brand"
+
+    limit: int = Field(default=20, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+
+
+class BicyclePage(BaseModel):
+    items: list[BicyclePublic]
+    total: int
+    limit: int
+    offset: int
