@@ -15,13 +15,17 @@ class RentalBase(BaseModel):
     bicycle_id: int = Field(gt=0)
     customer_id: int = Field(gt=0)
     start_date: datetime
-    end_date: datetime
+    end_date: datetime | None = None
 
-    @model_validator(mode="after")
-    def check_dates(self):
-        if self.end_date <= self.start_date:
-            raise ValueError("Дата повернення має бути пізніше дати початку")
-        return self
+
+@model_validator(mode="after")
+def check_dates(self):
+    if (
+            self.end_date is not None
+            and self.end_date <= self.start_date
+    ):
+        raise ValueError("Дата завершения должна быть позже даты начала")
+    return self
 
 
 class RentalCreate(RentalBase):
