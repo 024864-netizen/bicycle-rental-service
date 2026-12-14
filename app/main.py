@@ -1,51 +1,49 @@
 
-import asyncio
-import hashlib
-import time
 import logging
+import time
 from contextlib import asynccontextmanager
+from uuid import uuid4
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request
+
+from app.core.config import Settings
+from app.api import bicycles, customers, rentals
 
 logging.basicConfig(level=logging.INFO)
 
-WAIT = 0.2
-HASH_ITERATIONS = 200000
-
-
-async def watchdog():
-    """Стежить за затримками циклу подій."""
-    while True:
-        start = time.perf_counter()
-        await asyncio.sleep(0.1)
-        delay = time.perf_counter() - start - 0.1
-
-        if delay > 0.05:
-            logging.warning(
-                "Event loop затримався на %.0f мс",
-                delay * 1000
-            )
+settings = Settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    task = asyncio.create_task(watchdog())
+    logging.info("Застосунок запущено")
     yield
-    task.cancel()
+    logging.info("Застосунок зупинено")
 
 
 app = FastAPI(
-    title="Bicycle Rental Service",
+    title=settings.app_name,
     lifespan=lifespan
 )
 
 
 @app.middleware("http")
-async def measure_time(request, call_next):
+async def request_middleware(request: Request, call_next):
+    request_id = str(uuid4())
     start = time.perf_counter()
+
     response = await call_next(request)
+
     elapsed = (time.perf_counter() - start) * 1000
+    response.headers["X-Request-ID"] = request_id
     response.headers["X-Process-Time"] = f"{elapsed:.2f}"
+
+    logging.info(
+        "%s %s %.2f ms",
+        request.method,
+        request.url.path,
+        elapsed
+    )
     return response
 
 
@@ -54,33 +52,7 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/sync")
-async def slow_sync() -> dict[str, float]:
-    time.sleep(WAIT)
-    return {"waited": WAIT}
-
-
-@app.get("/async")
-async def slow_async() -> dict[str, float]:
-    await asyncio.sleep(WAIT)
-    return {"waited": WAIT}
-
-
-@app.get("/hash")
-async def make_hash(text: str, response: Response) -> dict[str, str]:
-    start_wall = time.perf_counter()
-    start_cpu = time.process_time()
-
-    digest = hashlib.pbkdf2_hmac(
-        "sha256",
-        text.encode(),
-        b"lab01-salt",
-        HASH_ITERATIONS
-    ).hex()
-
-    wall = (time.perf_counter() - start_wall) * 1000
-    cpu = (time.process_time() - start_cpu) * 1000
-
-    response.headers["X-CPU-Share"] = f"{cpu / wall:.2f}"
-
-    return {"digest": digest}
+app.include_router(bicycles.router, prefix="/api/v1")
+app.include_router(customers.router, prefix="/api/v1")
+app.include_router(rentals.router, prefix="/api/v1")
+app.include_router(rentals.protected_router, prefix="/api/v1")
