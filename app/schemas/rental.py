@@ -17,15 +17,16 @@ class RentalBase(BaseModel):
     start_date: datetime
     end_date: datetime | None = None
 
-
-@model_validator(mode="after")
-def check_dates(self):
-    if (
+    @model_validator(mode="after")
+    def check_dates(self):
+        if (
             self.end_date is not None
             and self.end_date <= self.start_date
-    ):
-        raise ValueError("Дата завершения должна быть позже даты начала")
-    return self
+        ):
+            raise ValueError(
+                "Дата завершения должна быть позже даты начала"
+            )
+        return self
 
 
 class RentalCreate(RentalBase):
