@@ -6,24 +6,22 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Request
 
-from app.core.config import Settings
-from app.api import bicycles, customers, rentals
+from app.core.config import settings
+from app.api import bicycles, customers, rentals, auth
 
 logging.basicConfig(level=logging.INFO)
-
-settings = Settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logging.info("Застосунок запущено")
+    logging.info("Application started")
     yield
-    logging.info("Застосунок зупинено")
+    logging.info("Application stopped")
 
 
 app = FastAPI(
     title=settings.app_name,
-    lifespan=lifespan
+    lifespan=lifespan,
 )
 
 
@@ -42,7 +40,7 @@ async def request_middleware(request: Request, call_next):
         "%s %s %.2f ms",
         request.method,
         request.url.path,
-        elapsed
+        elapsed,
     )
     return response
 
@@ -55,4 +53,4 @@ async def health() -> dict[str, str]:
 app.include_router(bicycles.router, prefix="/api/v1")
 app.include_router(customers.router, prefix="/api/v1")
 app.include_router(rentals.router, prefix="/api/v1")
-app.include_router(rentals.protected_router, prefix="/api/v1")
+app.include_router(auth.router, prefix="/api/v1")

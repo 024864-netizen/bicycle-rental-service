@@ -1,5 +1,5 @@
+
 from __future__ import annotations
-from datetime import datetime, timezone
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,9 +12,18 @@ class RentalRepo:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def list(self) -> list[Rental]:
+    async def list(
+        self,
+        user_id: int | None = None,
+        is_staff: bool = False,
+    ) -> list[Rental]:
+        query = select(Rental)
+
+        if not is_staff:
+            query = query.where(Rental.user_id == user_id)
+
         result = await self.session.scalars(
-            select(Rental).order_by(Rental.id)
+            query.order_by(Rental.id)
         )
         return list(result.all())
 
@@ -26,11 +35,21 @@ class RentalRepo:
         )
         return list(result.all())
 
-    async def get(self, rental_id: int) -> Rental | None:
-        return await self.session.get(Rental, rental_id)
+    async def get(
+        self,
+        rental_id: int,
+        user_id: int | None = None,
+        is_staff: bool = False,
+    ) -> Rental | None:
+        query = select(Rental).where(Rental.id == rental_id)
+
+        if not is_staff:
+            query = query.where(Rental.user_id == user_id)
+
+        result = await self.session.scalars(query)
+        return result.one_or_none()
 
     async def create(self, data: dict, idempotency_key: str) -> Rental:
-        # Проверяем доступность велосипеда.
         bicycle_id = data["bicycle_id"]
 
         result = await self.session.execute(
@@ -44,24 +63,25 @@ class RentalRepo:
         )
 
         if result.scalar_one_or_none() is None:
-            raise ValueError("Немає доступних велосипедів")
+            raise ValueError("Нет доступных велосипедов")
 
         rental = Rental(**data)
         self.session.add(rental)
         await self.session.flush()
-
         return rental
 
     async def update(
         self,
         rental_id: int,
         data: dict,
+        user_id: int | None = None,
+        is_staff: bool = False,
     ) -> Rental | None:
-        rental = await self.get(rental_id)
+        rental = await self.get(rental_id, user_id, is_staff)
+
         if rental is None:
             return None
 
-        # При завершении аренды возвращаем велосипед.
         if (
             "end_date" in data
             and rental.end_date is None
@@ -79,8 +99,14 @@ class RentalRepo:
         await self.session.flush()
         return rental
 
-    async def delete(self, rental_id: int) -> bool:
-        rental = await self.get(rental_id)
+    async def delete(
+        self,
+        rental_id: int,
+        user_id: int | None = None,
+        is_staff: bool = False,
+    ) -> bool:
+        rental = await self.get(rental_id, user_id, is_staff)
+
         if rental is None:
             return False
 

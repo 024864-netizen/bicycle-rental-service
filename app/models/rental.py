@@ -1,3 +1,4 @@
+
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Index
@@ -29,6 +30,11 @@ class Rental(Base):
         nullable=False,
     )
 
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
     start_date: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -45,6 +51,11 @@ class Rental(Base):
     )
 
     customer: Mapped["Customer"] = relationship(
+        back_populates="rentals",
+        lazy="raise",
+    )
+
+    user: Mapped["User | None"] = relationship(
         back_populates="rentals",
         lazy="raise",
     )
