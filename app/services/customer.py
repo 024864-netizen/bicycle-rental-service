@@ -6,17 +6,17 @@ class CustomerService:
     def __init__(self, repo: CustomerRepo):
         self.repo = repo
 
-    def list_customers(self, limit: int, offset: int) -> list[dict]:
-        return self.repo.list(limit, offset)
+    async def list_customers(self, limit: int, offset: int):
+        return await self.repo.list(limit, offset)
 
-    def get_customer(self, customer_id: int) -> dict | None:
-        return self.repo.get(customer_id)
+    async def get_customer(self, customer_id: int):
+        return await self.repo.get(customer_id)
 
-    def create_customer(self, data: dict) -> dict:
-        return self.repo.create(data)
+    async def create_customer(self, data: dict):
+        return await self.repo.create(data)
 
-    def update_customer(self, customer_id: int, data: dict) -> dict | None:
-        return self.repo.update(customer_id, data)
+    async def update_customer(self, customer_id: int, data: dict):
+        return await self.repo.update(customer_id, data)
 
-    def delete_customer(self, customer_id: int) -> bool:
-        return self.repo.delete(customer_id)
+    async def delete_customer(self, customer_id: int) -> bool:
+        return await self.repo.delete(customer_id)

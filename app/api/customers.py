@@ -22,8 +22,8 @@ Service = Annotated[CustomerService, Depends(get_service)]
 async def list_customers(
     service: Service,
     page: Pagination,
-) -> list[CustomerPublic]:
-    return service.list_customers(page["limit"], page["offset"])
+):
+    return await service.list_customers(page["limit"], page["offset"])
 
 
 @router.get(
@@ -31,28 +31,21 @@ async def list_customers(
     response_model=CustomerPublic,
     responses={404: {"description": "Клієнта не знайдено"}},
 )
-async def get_customer(
-    customer_id: int,
-    service: Service,
-) -> CustomerPublic:
-    item = service.get_customer(customer_id)
+async def get_customer(customer_id: int, service: Service):
+    item = await service.get_customer(customer_id)
     if item is None:
         raise HTTPException(404, "Клієнта не знайдено")
     return item
 
 
-@router.post(
-    "/",
-    response_model=CustomerPublic,
-    status_code=201,
-)
+@router.post("/", response_model=CustomerPublic, status_code=201)
 async def create_customer(
     data: CustomerCreate,
     service: Service,
     response: Response,
-) -> CustomerPublic:
-    item = service.create_customer(data.model_dump())
-    response.headers["Location"] = f"/api/v1/customers/{item['id']}"
+):
+    item = await service.create_customer(data.model_dump())
+    response.headers["Location"] = f"/api/v1/customers/{item.id}"
     return item
 
 
@@ -64,9 +57,9 @@ async def create_customer(
         409: {"description": "Клієнт має пов'язані оренди"},
     },
 )
-async def delete_customer(customer_id: int, service: Service) -> None:
+async def delete_customer(customer_id: int, service: Service):
     try:
-        deleted = service.delete_customer(customer_id)
+        deleted = await service.delete_customer(customer_id)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
 

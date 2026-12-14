@@ -4,7 +4,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Response, Query
 
 from app.api.deps import BicycleRepository, RentalRepository
-
 from app.schemas.bicycle import (
     BicycleCreate,
     BicycleUpdate,
@@ -39,7 +38,7 @@ async def list_bicycles(
     service: Service,
     query: Annotated[BicycleQuery, Query()],
 ) -> BicyclePage:
-    items, total = service.list_bicycles(
+    items, total = await service.list_bicycles(
         brand=query.brand,
         year=query.year,
         is_available=query.is_available,
@@ -61,7 +60,7 @@ async def list_bicycles(
     responses={404: {"description": "Велосипед не знайдено"}},
 )
 async def get_bicycle(bicycle_id: int, service: Service) -> BicyclePublic:
-    item = service.get_bicycle(bicycle_id)
+    item = await service.get_bicycle(bicycle_id)
     if item is None:
         raise HTTPException(404, "Велосипед не знайдено")
     return item
@@ -79,11 +78,11 @@ async def create_bicycle(
     response: Response,
 ) -> BicyclePublic:
     try:
-        item = service.create_bicycle(data.model_dump())
+        item = await service.create_bicycle(data.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
 
-    response.headers["Location"] = f"/api/v1/bicycles/{item['id']}"
+    response.headers["Location"] = f"/api/v1/bicycles/{item.id}"
     return item
 
 
@@ -104,7 +103,7 @@ async def update_bicycle(
     if not fields:
         raise HTTPException(400, "Порожнє тіло запиту")
 
-    item = service.update_bicycle(bicycle_id, fields)
+    item = await service.update_bicycle(bicycle_id, fields)
     if item is None:
         raise HTTPException(404, "Велосипед не знайдено")
     return item
@@ -115,7 +114,7 @@ async def update_bicycle(
     status_code=204,
 )
 async def delete_bicycle(bicycle_id: int, service: Service) -> None:
-    if not service.delete_bicycle(bicycle_id):
+    if not await service.delete_bicycle(bicycle_id):
         raise HTTPException(404, "Велосипед не знайдено")
     return None
 
@@ -130,9 +129,9 @@ async def list_bicycle_rentals(
     service: Service,
     rental_service: RentalServiceDep,
 ) -> list[RentalPublic]:
-    bicycle = service.get_bicycle(bicycle_id)
+    bicycle = await service.get_bicycle(bicycle_id)
 
     if bicycle is None:
         raise HTTPException(status_code=404, detail="Велосипед не знайдено")
 
-    return rental_service.list_rentals_by_bicycle(bicycle_id)
+    return await rental_service.list_rentals_by_bicycle(bicycle_id)

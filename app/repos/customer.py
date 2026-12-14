@@ -1,41 +1,69 @@
 
-from app.repos import store
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.customer import Customer
+from app.models.rental import Rental
 
 
 class CustomerRepo:
-    def list(self, limit: int = 20, offset: int = 0) -> list[dict]:
-        items = list(store.customers.values())
-        return items[offset:offset + limit]
+    def __init__(self, session: AsyncSession):
+        self.session = session
 
-    def get(self, customer_id: int) -> dict | None:
-        return store.customers.get(customer_id)
+    async def list(
+        self,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> list[Customer]:
+        query = (
+            select(Customer)
+            .order_by(Customer.id)
+            .offset(offset)
+            .limit(limit)
+        )
+        result = await self.session.scalars(query)
+        return list(result.all())
 
-    def create(self, data: dict) -> dict:
-        store.counters["customer"] += 1
-        item = {"id": store.counters["customer"], **data}
-        store.customers[item["id"]] = item
-        return item
+    async def get(self, customer_id: int) -> Customer | None:
+        return await self.session.get(Customer, customer_id)
 
-    def update(self, customer_id: int, data: dict) -> dict | None:
-        item = self.get(customer_id)
-        if item is None:
+    async def create(self, data: dict) -> Customer:
+        customer = Customer(**data)
+        self.session.add(customer)
+        await self.session.flush()
+        return customer
+
+    async def update(
+        self,
+        customer_id: int,
+        data: dict,
+    ) -> Customer | None:
+        customer = await self.get(customer_id)
+        if customer is None:
             return None
-        item.update(data)
-        return item
 
-    def delete(self, customer_id: int) -> bool:
-        if customer_id not in store.customers:
+        for key, value in data.items():
+            setattr(customer, key, value)
+
+        await self.session.flush()
+        return customer
+
+    async def delete(self, customer_id: int) -> bool:
+        customer = await self.get(customer_id)
+        if customer is None:
             return False
 
-        has_rentals = any(
-            rental["customer_id"] == customer_id
-            for rental in store.rentals.values()
-        )
+        rental_query = select(Rental.id).where(
+            Rental.customer_id == customer_id
+        ).limit(1)
 
-        if has_rentals:
+        has_rentals = await self.session.scalar(rental_query)
+
+        if has_rentals is not None:
             raise ValueError(
                 "Неможливо видалити клієнта, який має оренди"
             )
 
-        del store.customers[customer_id]
+        await self.session.delete(customer)
+        await self.session.flush()
         return True

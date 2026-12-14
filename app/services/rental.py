@@ -6,20 +6,20 @@ class RentalService:
     def __init__(self, repo: RentalRepo):
         self.repo = repo
 
-    def list_rentals(self) -> list[dict]:
-        return self.repo.list()
+    async def list_rentals(self):
+        return await self.repo.list()
 
-    def list_rentals_by_bicycle(self, bicycle_id: int) -> list[dict]:
-        return self.repo.list_by_bicycle(bicycle_id)
+    async def list_rentals_by_bicycle(self, bicycle_id: int):
+        return await self.repo.list_by_bicycle(bicycle_id)
 
-    def get_rental(self, rental_id: int) -> dict | None:
-        return self.repo.get(rental_id)
+    async def get_rental(self, rental_id: int):
+        return await self.repo.get(rental_id)
 
-    def create_rental(self, data: dict, idempotency_key: str) -> dict:
-        return self.repo.create(data, idempotency_key)
+    async def create_rental(self, data: dict, idempotency_key: str):
+        return await self.repo.create(data, idempotency_key)
 
-    def update_rental(self, rental_id: int, data: dict) -> dict | None:
-        return self.repo.update(rental_id, data)
+    async def update_rental(self, rental_id: int, data: dict):
+        return await self.repo.update(rental_id, data)
 
-    def delete_rental(self, rental_id: int) -> bool:
-        return self.repo.delete(rental_id)
+    async def delete_rental(self, rental_id: int) -> bool:
+        return await self.repo.delete(rental_id)

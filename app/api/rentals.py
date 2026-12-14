@@ -25,8 +25,8 @@ Service = Annotated[RentalService, Depends(get_service)]
 
 
 @router.get("/", response_model=list[RentalPublic])
-async def list_rentals(service: Service) -> list[RentalPublic]:
-    return service.list_rentals()
+async def list_rentals(service: Service):
+    return await service.list_rentals()
 
 
 @router.get(
@@ -34,8 +34,8 @@ async def list_rentals(service: Service) -> list[RentalPublic]:
     response_model=RentalPublic,
     responses={404: {"description": "Оренду не знайдено"}},
 )
-async def get_rental(rental_id: int, service: Service) -> RentalPublic:
-    item = service.get_rental(rental_id)
+async def get_rental(rental_id: int, service: Service):
+    item = await service.get_rental(rental_id)
     if item is None:
         raise HTTPException(404, "Оренду не знайдено")
     return item
@@ -54,19 +54,16 @@ async def create_rental(
     idempotency_key: Annotated[
         str, Header(alias="Idempotency-Key", min_length=1)
     ],
-) -> RentalPublic:
+):
     try:
-        item = service.create_rental(
+        item = await service.create_rental(
             data.model_dump(),
             idempotency_key,
         )
     except ValueError as exc:
-        raise HTTPException(
-            status_code=409,
-            detail=str(exc),
-        )
+        raise HTTPException(status_code=409, detail=str(exc))
 
-    response.headers["Location"] = f"/api/v1/rentals/{item['id']}"
+    response.headers["Location"] = f"/api/v1/rentals/{item.id}"
     return item
 
 
@@ -82,22 +79,19 @@ async def update_rental(
     rental_id: int,
     data: RentalUpdate,
     service: Service,
-) -> RentalPublic:
+):
     fields = data.model_dump(exclude_unset=True)
     if not fields:
         raise HTTPException(400, "Порожнє тіло запиту")
 
-    item = service.update_rental(rental_id, fields)
+    item = await service.update_rental(rental_id, fields)
     if item is None:
         raise HTTPException(404, "Оренду не знайдено")
     return item
 
 
-@protected_router.delete(
-    "/{rental_id}",
-    status_code=204,
-)
-async def delete_rental(rental_id: int, service: Service) -> None:
-    if not service.delete_rental(rental_id):
+@protected_router.delete("/{rental_id}", status_code=204)
+async def delete_rental(rental_id: int, service: Service):
+    if not await service.delete_rental(rental_id):
         raise HTTPException(404, "Оренду не знайдено")
     return None
