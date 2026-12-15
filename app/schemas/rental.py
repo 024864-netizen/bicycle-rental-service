@@ -30,11 +30,28 @@ class RentalBase(BaseModel):
 
 
 class RentalCreate(RentalBase):
-    pass
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{
+                "bicycle_id": 1,
+                "customer_id": 1,
+                "start_date": "2026-12-20T10:00:00",
+                "end_date": "2026-12-22T10:00:00",
+            }]
+        },
+    )
 
 
 class RentalUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{
+                "end_date": "2026-12-22T10:00:00"
+            }]
+        },
+    )
 
     end_date: datetime | None = None
 

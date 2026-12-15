@@ -1,9 +1,10 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Response
 
 from app.api.deps import CustomerRepository, Pagination
+from app.errors import AppError, Problem
 from app.schemas.customer import CustomerCreate, CustomerPublic
 from app.services.customer import CustomerService
 
@@ -18,33 +19,80 @@ def get_service(repo: CustomerRepository) -> CustomerService:
 Service = Annotated[CustomerService, Depends(get_service)]
 
 
-@router.get("/", response_model=list[CustomerPublic])
+def customer_not_found() -> AppError:
+    return AppError(
+        status=404,
+        code="RESOURCE_NOT_FOUND",
+        title="Resource not found",
+        detail="Customer not found",
+    )
+
+
+@router.get(
+    "/",
+    response_model=list[CustomerPublic],
+    summary="List customers",
+    description=(
+        "Returns a paginated list of customers. "
+        "The result is controlled by limit and offset parameters."
+    ),
+)
 async def list_customers(
     service: Service,
     page: Pagination,
 ):
-    return await service.list_customers(page["limit"], page["offset"])
+    return await service.list_customers(
+        page["limit"],
+        page["offset"],
+    )
 
 
 @router.get(
     "/{customer_id}",
     response_model=CustomerPublic,
-    responses={404: {"description": "Клієнта не знайдено"}},
+    summary="Get customer",
+    description="Returns customer information by customer ID.",
+    responses={
+        404: {"model": Problem, "description": "Customer not found"},
+    },
 )
-async def get_customer(customer_id: int, service: Service):
+async def get_customer(
+    customer_id: Annotated[int, Path(ge=1, le=2147483647)],
+    service: Service,
+):
     item = await service.get_customer(customer_id)
+
     if item is None:
-        raise HTTPException(404, "Клієнта не знайдено")
+        raise customer_not_found()
+
     return item
 
 
-@router.post("/", response_model=CustomerPublic, status_code=201)
+@router.post(
+    "/",
+    response_model=CustomerPublic,
+    status_code=201,
+    summary="Create customer",
+    description="Creates a new customer record.",
+    responses={
+        409: {"model": Problem, "description": "Customer already exists"},
+    },
+)
 async def create_customer(
     data: CustomerCreate,
     service: Service,
     response: Response,
 ):
-    item = await service.create_customer(data.model_dump())
+    try:
+        item = await service.create_customer(data.model_dump())
+    except ValueError as exc:
+        raise AppError(
+            status=409,
+            code="RESOURCE_CONFLICT",
+            title="Resource conflict",
+            detail=str(exc),
+        ) from exc
+
     response.headers["Location"] = f"/api/v1/customers/{item.id}"
     return item
 
@@ -52,18 +100,31 @@ async def create_customer(
 @router.delete(
     "/{customer_id}",
     status_code=204,
+    summary="Delete customer",
+    description=(
+        "Deletes a customer by ID. "
+        "A customer associated with rentals cannot be deleted."
+    ),
     responses={
-        404: {"description": "Клієнта не знайдено"},
-        409: {"description": "Клієнт має пов'язані оренди"},
+        404: {"model": Problem, "description": "Customer not found"},
+        409: {"model": Problem, "description": "Customer has associated rentals"},
     },
 )
-async def delete_customer(customer_id: int, service: Service):
+async def delete_customer(
+    customer_id: Annotated[int, Path(ge=1, le=2147483647)],
+    service: Service,
+):
     try:
         deleted = await service.delete_customer(customer_id)
     except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
+        raise AppError(
+            status=409,
+            code="RESOURCE_CONFLICT",
+            title="Resource conflict",
+            detail=str(exc),
+        ) from exc
 
     if not deleted:
-        raise HTTPException(status_code=404, detail="Клієнта не знайдено")
+        raise customer_not_found()
 
-    return None
+    return Response(status_code=204)

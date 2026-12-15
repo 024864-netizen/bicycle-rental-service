@@ -105,7 +105,7 @@ def require_role(*allowed_roles: str):
 
 def pagination(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=2147483647)] = 0,
 ) -> dict[str, int]:
     return {"limit": limit, "offset": offset}
 

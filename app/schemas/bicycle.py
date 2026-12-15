@@ -5,12 +5,24 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class BicycleBase(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{
+                "brand": "Trek",
+                "model": "Marlin 5",
+                "year": 2024,
+                "price_per_day": 25.0,
+                "is_available": True,
+                "description": "Mountain bicycle",
+            }]
+        },
+    )
 
     brand: str = Field(min_length=2, max_length=50, examples=["Trek"])
     model: str = Field(min_length=1, max_length=50, examples=["Marlin 5"])
     year: int = Field(ge=2000, le=2026, examples=[2024])
-    price_per_day: float = Field(gt=0, le=10000)
+    price_per_day: float = Field(gt=0, le=10000, examples=[25.0])
     is_available: bool = True
     description: str | None = None
 
@@ -25,7 +37,15 @@ class BicycleCreate(BicycleBase):
 
 
 class BicycleUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{
+                "price_per_day": 30.0,
+                "is_available": True,
+            }]
+        },
+    )
 
     brand: str | None = Field(default=None, min_length=2, max_length=50)
     model: str | None = Field(default=None, min_length=1, max_length=50)
@@ -47,7 +67,19 @@ class BicyclePublic(BicycleBase):
 
 
 class BicycleQuery(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{
+                "brand": "Trek",
+                "year": 2024,
+                "is_available": True,
+                "sort": "brand",
+                "limit": 20,
+                "offset": 0,
+            }]
+        },
+    )
 
     brand: str | None = Field(default=None, min_length=2, max_length=50)
     year: int | None = Field(default=None, ge=2000, le=2026)
@@ -59,7 +91,7 @@ class BicycleQuery(BaseModel):
     ] = "brand"
 
     limit: int = Field(default=20, ge=1, le=100)
-    offset: int = Field(default=0, ge=0)
+    offset: int = Field(default=0, ge=0, le=2147483647)
 
 
 class BicyclePage(BaseModel):

@@ -19,11 +19,28 @@ class CustomerBase(BaseModel):
 
 
 class CustomerCreate(CustomerBase):
-    pass
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{
+                "full_name": "John Smith",
+                "email": "john@example.com",
+                "phone": "+48123456789",
+            }]
+        },
+    )
 
 
 class CustomerUpdate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [{
+                "full_name": "John Smith",
+                "phone": "+48123456789",
+            }]
+        },
+    )
 
     full_name: str | None = Field(default=None, min_length=2, max_length=100)
     email: str | None = Field(

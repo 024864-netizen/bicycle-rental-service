@@ -1,10 +1,10 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from app.api.deps import BicycleRepository, RentalRepository
-from app.errors import AppError
+from app.errors import AppError, Problem
 from app.schemas.bicycle import (
     BicycleCreate,
     BicycleUpdate,
@@ -17,10 +17,24 @@ from app.services.bicycle import BicycleService
 from app.services.rental import RentalService
 
 
-router = APIRouter(
-    prefix="/bicycles",
-    tags=["Bicycles"],
-)
+router = APIRouter(prefix="/bicycles", tags=["Bicycles"])
+
+
+def problem_response(description: str) -> dict:
+    return {
+        "description": description,
+        "content": {
+            "application/problem+json": {
+                "schema": Problem.model_json_schema(),
+            },
+        },
+    }
+
+
+PROBLEM_422 = problem_response("Validation error")
+PROBLEM_404 = problem_response("Bicycle not found")
+PROBLEM_409 = problem_response("Resource conflict")
+PROBLEM_400 = problem_response("Invalid request")
 
 
 def get_service(repo: BicycleRepository) -> BicycleService:
@@ -45,11 +59,21 @@ def bicycle_not_found() -> AppError:
         status=404,
         code="RESOURCE_NOT_FOUND",
         title="Resource not found",
-        detail="Велосипед не найден",
+        detail="Bicycle not found",
     )
 
 
-@router.get("/", response_model=BicyclePage)
+@router.get(
+    "/",
+    response_model=BicyclePage,
+    summary="List bicycles",
+    description=(
+        "Returns a paginated list of bicycles. "
+        "Supports filtering by brand, year and availability, "
+        "as well as sorting."
+    ),
+    responses={422: PROBLEM_422},
+)
 async def list_bicycles(
     service: Service,
     query: Annotated[BicycleQuery, Query()],
@@ -74,12 +98,12 @@ async def list_bicycles(
 @router.get(
     "/{bicycle_id}",
     response_model=BicyclePublic,
-    responses={
-        404: {"description": "Bicycle not found"},
-    },
+    summary="Get bicycle",
+    description="Returns detailed information about a bicycle by its ID.",
+    responses={404: PROBLEM_404, 422: PROBLEM_422},
 )
 async def get_bicycle(
-    bicycle_id: int,
+    bicycle_id: Annotated[int, Path(ge=1, le=2147483647)],
     service: Service,
 ) -> BicyclePublic:
     item = await service.get_bicycle(bicycle_id)
@@ -94,9 +118,9 @@ async def get_bicycle(
     "/",
     response_model=BicyclePublic,
     status_code=201,
-    responses={
-        409: {"description": "Bicycle already exists"},
-    },
+    summary="Create bicycle",
+    description="Creates a new bicycle in the catalog.",
+    responses={409: PROBLEM_409, 422: PROBLEM_422},
 )
 async def create_bicycle(
     data: BicycleCreate,
@@ -104,9 +128,7 @@ async def create_bicycle(
     response: Response,
 ) -> BicyclePublic:
     try:
-        bicycle_data = data.model_dump(
-            exclude={"description"},
-        )
+        bicycle_data = data.model_dump(exclude={"description"})
         item = await service.create_bicycle(bicycle_data)
 
     except ValueError as exc:
@@ -115,27 +137,26 @@ async def create_bicycle(
             code="RESOURCE_CONFLICT",
             title="Resource conflict",
             detail=str(exc),
-            extra={
-                "resource": "bicycle",
-                "reason": str(exc),
-            },
+            extra={"resource": "bicycle", "reason": str(exc)},
         ) from exc
 
     response.headers["Location"] = f"/api/v1/bicycles/{item.id}"
-
     return item
 
 
 @router.patch(
     "/{bicycle_id}",
     response_model=BicyclePublic,
+    summary="Update bicycle",
+    description="Updates the specified fields of an existing bicycle.",
     responses={
-        400: {"description": "Empty request body"},
-        404: {"description": "Bicycle not found"},
+        400: PROBLEM_400,
+        404: PROBLEM_404,
+        422: PROBLEM_422,
     },
 )
 async def update_bicycle(
-    bicycle_id: int,
+    bicycle_id: Annotated[int, Path(ge=1, le=2147483647)],
     data: BicycleUpdate,
     service: Service,
 ) -> BicyclePublic:
@@ -145,15 +166,9 @@ async def update_bicycle(
     )
 
     if not fields:
-        raise HTTPException(
-            status_code=400,
-            detail="Empty request body",
-        )
+        raise HTTPException(status_code=400, detail="Empty request body")
 
-    item = await service.update_bicycle(
-        bicycle_id,
-        fields,
-    )
+    item = await service.update_bicycle(bicycle_id, fields)
 
     if item is None:
         raise bicycle_not_found()
@@ -164,9 +179,12 @@ async def update_bicycle(
 @router.delete(
     "/{bicycle_id}",
     status_code=204,
+    summary="Delete bicycle",
+    description="Deletes a bicycle from the catalog by its ID.",
+    responses={404: PROBLEM_404, 422: PROBLEM_422},
 )
 async def delete_bicycle(
-    bicycle_id: int,
+    bicycle_id: Annotated[int, Path(ge=1, le=2147483647)],
     service: Service,
 ) -> None:
     deleted = await service.delete_bicycle(bicycle_id)
@@ -174,18 +192,16 @@ async def delete_bicycle(
     if not deleted:
         raise bicycle_not_found()
 
-    return None
-
 
 @router.get(
     "/{bicycle_id}/rentals",
     response_model=list[RentalPublic],
-    responses={
-        404: {"description": "Bicycle not found"},
-    },
+    summary="List bicycle rentals",
+    description="Returns all rentals associated with the specified bicycle.",
+    responses={404: PROBLEM_404, 422: PROBLEM_422},
 )
 async def list_bicycle_rentals(
-    bicycle_id: int,
+    bicycle_id: Annotated[int, Path(ge=1, le=2147483647)],
     service: Service,
     rental_service: RentalServiceDep,
 ) -> list[RentalPublic]:
@@ -194,6 +210,4 @@ async def list_bicycle_rentals(
     if bicycle is None:
         raise bicycle_not_found()
 
-    return await rental_service.list_rentals_by_bicycle(
-        bicycle_id
-    )
+    return await rental_service.list_rentals_by_bicycle(bicycle_id)

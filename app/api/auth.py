@@ -13,6 +13,7 @@ from app.api.deps import (
 from app.core.config import settings
 from app.core.security import generate_refresh_token, hash_refresh_token
 from app.core.tokens import create_access_token
+from app.errors import Problem
 from app.schemas.auth import (
     UserRegister,
     UserPublic,
@@ -23,7 +24,10 @@ from app.schemas.auth import (
 from app.services.auth import AuthService
 
 
-router = APIRouter(prefix="/auth", tags=["Authentication"])
+router = APIRouter(
+    prefix="/auth",
+    tags=["Authentication"],
+)
 
 
 def get_auth_service(repo: UserRepository) -> AuthService:
@@ -34,6 +38,17 @@ def get_auth_service(repo: UserRepository) -> AuthService:
     "/register",
     response_model=UserPublic,
     status_code=status.HTTP_201_CREATED,
+    summary="Register a new user",
+    description=(
+        "Creates a new user account using an email address and password. "
+        "The email address is converted to lowercase."
+    ),
+    responses={
+        409: {
+            "model": Problem,
+            "description": "Email is already registered",
+        },
+    },
 )
 async def register(
     data: UserRegister,
@@ -49,7 +64,21 @@ async def register(
     return user
 
 
-@router.post("/token", response_model=TokenResponse)
+@router.post(
+    "/token",
+    response_model=TokenResponse,
+    summary="Log in",
+    description=(
+        "Authenticates a user with an email address and password. "
+        "Returns access and refresh tokens."
+    ),
+    responses={
+        401: {
+            "model": Problem,
+            "description": "Incorrect email or password",
+        },
+    },
+)
 async def login(
     repo: UserRepository,
     refresh_repo: RefreshTokenRepository,
@@ -85,8 +114,24 @@ async def login(
     )
 
 
-
-@router.post("/refresh", response_model=TokenResponse)
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    summary="Refresh authentication tokens",
+    description=(
+        "Exchanges a valid refresh token for a new access token "
+        "and a new refresh token. The previous token is invalidated."
+    ),
+    responses={
+        401: {
+            "model": Problem,
+            "description": (
+                "Refresh token is invalid, expired, reused, "
+                "revoked, or belongs to an inactive user"
+            ),
+        },
+    },
+)
 async def refresh_tokens(
     data: RefreshRequest,
     repo: UserRepository,
@@ -137,7 +182,15 @@ async def refresh_tokens(
     )
 
 
-@router.post("/logout", response_model=MessageResponse)
+@router.post(
+    "/logout",
+    response_model=MessageResponse,
+    summary="Log out",
+    description=(
+        "Revokes the refresh-token family associated with the supplied "
+        "refresh token. Returns a confirmation message."
+    ),
+)
 async def logout(
     data: RefreshRequest,
     refresh_repo: RefreshTokenRepository,
@@ -152,6 +205,20 @@ async def logout(
     return MessageResponse(message="Logged out")
 
 
-@router.get("/me", response_model=UserPublic)
+@router.get(
+    "/me",
+    response_model=UserPublic,
+    summary="Get current user",
+    description=(
+        "Returns information about the currently authenticated user. "
+        "Requires a valid access token."
+    ),
+    responses={
+        401: {
+            "model": Problem,
+            "description": "Authentication is required or the token is invalid",
+        },
+    },
+)
 async def me(user: CurrentUser):
     return user

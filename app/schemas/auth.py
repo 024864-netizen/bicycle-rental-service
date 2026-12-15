@@ -3,6 +3,15 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class UserRegister(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{
+                "email": "john@example.com",
+                "password": "securePassword123",
+            }]
+        }
+    )
+
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 
@@ -24,6 +33,14 @@ class TokenResponse(BaseModel):
 
 
 class RefreshRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [{
+                "refresh_token": "your-refresh-token"
+            }]
+        }
+    )
+
     refresh_token: str
 
 

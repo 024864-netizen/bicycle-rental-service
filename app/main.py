@@ -8,6 +8,8 @@ from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.openapi.utils import get_openapi
+from fastapi.routing import APIRoute
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
@@ -19,7 +21,6 @@ from app.errors import AppError, problem_response
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Дата отключения API v1
 V1_SUNSET = datetime(2027, 1, 15, 0, 0, 0, tzinfo=timezone.utc)
 
 
@@ -30,10 +31,118 @@ async def lifespan(app: FastAPI):
     logging.info("Application stopped")
 
 
+TAGS_METADATA = [
+    {
+        "name": "Authentication",
+        "description": "Registration, login, logout and token management.",
+    },
+    {
+        "name": "Bicycles",
+        "description": "Bicycle catalog, search and management.",
+    },
+    {
+        "name": "Bicycles v2",
+        "description": "Version 2 of the bicycle catalog API.",
+    },
+    {
+        "name": "Customers",
+        "description": "Customer registration and management.",
+    },
+    {
+        "name": "Rentals",
+        "description": "Bicycle rental creation, updates and returns.",
+    },
+]
+
+
+def custom_generate_unique_id(route: APIRoute) -> str:
+    tag = route.tags[0] if route.tags else "api"
+    tag = tag.lower().replace(" ", "_")
+    return f"{tag}_{route.name}"
+
+
 app = FastAPI(
     title=settings.app_name,
+    version="1.0.0",
+    description=(
+        "Bicycle Rental Service API. "
+        "Provides authentication, bicycle catalog, "
+        "customer management and rental operations."
+    ),
+    servers=[
+        {
+            "url": "http://localhost:8000",
+            "description": "Local development server",
+        },
+    ],
+    openapi_tags=TAGS_METADATA,
+    generate_unique_id_function=custom_generate_unique_id,
     lifespan=lifespan,
 )
+
+
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        routes=app.routes,
+        tags=app.openapi_tags,
+        servers=app.servers,
+    )
+
+    problem_schema = {
+        "type": "object",
+        "properties": {
+            "type": {"type": "string"},
+            "title": {"type": "string"},
+            "status": {"type": "integer"},
+            "detail": {"type": "string"},
+            "instance": {"type": "string"},
+            "code": {"type": "string"},
+            "request_id": {"type": "string"},
+        },
+        "required": ["type", "title", "status", "detail"],
+    }
+
+    schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+
+    if "Problem" in schemas:
+        problem_schema = {"$ref": "#/components/schemas/Problem"}
+
+    for path_item in schema.get("paths", {}).values():
+        for operation in path_item.values():
+            if not isinstance(operation, dict):
+                continue
+
+            responses = operation.get("responses", {})
+
+            for status_code, response in responses.items():
+                if not status_code.isdigit() or int(status_code) < 400:
+                    continue
+
+                content = response.setdefault("content", {})
+                old_content = content.pop("application/json", None)
+
+                if "application/problem+json" not in content:
+                    content["application/problem+json"] = {
+                        "schema": problem_schema,
+                    }
+
+                if old_content and "schema" in old_content:
+                    old_schema = old_content["schema"]
+
+                    if old_schema.get("$ref", "").endswith("/Problem"):
+                        content["application/problem+json"]["schema"] = old_schema
+
+    app.openapi_schema = schema
+    return app.openapi_schema
+
+
+app.openapi = custom_openapi
 
 
 @app.middleware("http")
@@ -172,7 +281,7 @@ async def unexpected_error_handler(
     )
 
 
-@app.get("/health")
+@app.get("/health", include_in_schema=False)
 async def health() -> dict[str, str]:
     return {"status": "ok"}
 

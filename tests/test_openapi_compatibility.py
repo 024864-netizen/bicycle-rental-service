@@ -1,10 +1,14 @@
-﻿import json
+﻿
+import json
 from pathlib import Path
 
 from app.main import app
 
 
 SNAPSHOT = Path(__file__).parent / "snapshots" / "openapi.json"
+
+# Службові маршрути, які навмисно виключені з OpenAPI.
+INTENTIONALLY_EXCLUDED_PATHS = {"/health"}
 
 
 def resolve_schema(schema, components):
@@ -22,6 +26,12 @@ def test_openapi_backward_compatibility():
     new_components = new.get("components", {}).get("schemas", {})
 
     for path, methods in old["paths"].items():
+        if path in INTENTIONALLY_EXCLUDED_PATHS:
+            assert path not in new["paths"], (
+                f"Path {path} should remain excluded from OpenAPI"
+            )
+            continue
+
         assert path in new["paths"], f"Removed path: {path}"
 
         for method, old_operation in methods.items():

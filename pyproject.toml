@@ -24,7 +24,15 @@ dependencies = [
 [tool.pytest.ini_options]
 asyncio_default_fixture_loop_scope = "function"
 
+[tool.uv.workspace]
+members = [
+    "consumer-demo",
+    "generated-client",
+]
+
 [dependency-groups]
 dev = [
     "aiosqlite>=0.22.1",
+    "openapi-python-client>=0.30.0",
+    "schemathesis>=4.36.1",
 ]
