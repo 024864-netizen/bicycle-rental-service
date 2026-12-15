@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16
+    container_name: bicycle_rental_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bicycle_rental
+      POSTGRES_USER: bicycle_user
+      POSTGRES_PASSWORD: bicycle_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
