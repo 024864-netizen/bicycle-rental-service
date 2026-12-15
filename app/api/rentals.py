@@ -93,6 +93,10 @@ async def create_rental(
             code="NO_AVAILABLE_BICYCLES",
             title="No available bicycles",
             detail=str(exc),
+            extra={
+                "bicycle_id": rental_data.get("bicycle_id"),
+                "available_count": 0,
+            },
         ) from exc
 
     response.headers["Location"] = f"/api/v1/rentals/{item.id}"

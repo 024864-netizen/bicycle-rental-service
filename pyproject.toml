@@ -23,3 +23,8 @@ dependencies = [
 
 [tool.pytest.ini_options]
 asyncio_default_fixture_loop_scope = "function"
+
+[dependency-groups]
+dev = [
+    "aiosqlite>=0.22.1",
+]

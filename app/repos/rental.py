@@ -1,11 +1,14 @@
-
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.bicycle import Bicycle
 from app.models.rental import Rental
+
+
+_idempotency_records: dict[str, tuple[dict, int]] = {}
+_deleted_rentals: dict[int, int] = {}
 
 
 class RentalRepo:
@@ -22,9 +25,7 @@ class RentalRepo:
         if not is_staff:
             query = query.where(Rental.user_id == user_id)
 
-        result = await self.session.scalars(
-            query.order_by(Rental.id)
-        )
+        result = await self.session.scalars(query.order_by(Rental.id))
         return list(result.all())
 
     async def list_by_bicycle(self, bicycle_id: int) -> list[Rental]:
@@ -50,6 +51,23 @@ class RentalRepo:
         return result.one_or_none()
 
     async def create(self, data: dict, idempotency_key: str) -> Rental:
+        previous = _idempotency_records.get(idempotency_key)
+
+        if previous is not None:
+            previous_data, previous_id = previous
+
+            if previous_data != data:
+                raise ValueError(
+                    "Idempotency key was already used with different data"
+                )
+
+            existing_rental = await self.session.get(Rental, previous_id)
+
+            if existing_rental is not None:
+                return existing_rental
+
+            raise ValueError("Previous idempotent request is no longer available")
+
         bicycle_id = data["bicycle_id"]
 
         result = await self.session.execute(
@@ -63,11 +81,17 @@ class RentalRepo:
         )
 
         if result.scalar_one_or_none() is None:
-            raise ValueError("Нет доступных велосипедов")
+            raise ValueError("No available bicycles")
 
         rental = Rental(**data)
         self.session.add(rental)
         await self.session.flush()
+
+        _idempotency_records[idempotency_key] = (
+            data.copy(),
+            rental.id,
+        )
+
         return rental
 
     async def update(
@@ -108,7 +132,16 @@ class RentalRepo:
         rental = await self.get(rental_id, user_id, is_staff)
 
         if rental is None:
+            deleted_by = _deleted_rentals.get(rental_id)
+
+            if deleted_by is not None and (
+                is_staff or deleted_by == user_id
+            ):
+                return True
+
             return False
+
+        owner_id = rental.user_id
 
         if rental.end_date is None:
             await self.session.execute(
@@ -119,4 +152,7 @@ class RentalRepo:
 
         await self.session.delete(rental)
         await self.session.flush()
+
+        _deleted_rentals[rental_id] = owner_id
+
         return True

@@ -115,6 +115,10 @@ async def create_bicycle(
             code="RESOURCE_CONFLICT",
             title="Resource conflict",
             detail=str(exc),
+            extra={
+                "resource": "bicycle",
+                "reason": str(exc),
+            },
         ) from exc
 
     response.headers["Location"] = f"/api/v1/bicycles/{item.id}"
