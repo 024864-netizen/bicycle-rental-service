@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, Response, Header
 from app.api.deps import (
     RentalRepository,
     CurrentUser,
-    require_role,
 )
+from app.errors import AppError
 from app.models.user import User
 from app.schemas.rental import RentalCreate, RentalUpdate, RentalPublic
 from app.services.rental import RentalService
@@ -25,6 +25,15 @@ Service = Annotated[RentalService, Depends(get_service)]
 
 def is_staff_user(user: User) -> bool:
     return user.role in ("staff", "admin")
+
+
+def rental_not_found() -> AppError:
+    return AppError(
+        status=404,
+        code="RESOURCE_NOT_FOUND",
+        title="Resource not found",
+        detail="Rental not found",
+    )
 
 
 @router.get("/", response_model=list[RentalPublic])
@@ -51,7 +60,7 @@ async def get_rental(
     )
 
     if item is None:
-        raise HTTPException(404, "Rental not found")
+        raise rental_not_found()
 
     return item
 
@@ -79,7 +88,12 @@ async def create_rental(
             idempotency_key,
         )
     except ValueError as exc:
-        raise HTTPException(409, detail=str(exc))
+        raise AppError(
+            status=409,
+            code="NO_AVAILABLE_BICYCLES",
+            title="No available bicycles",
+            detail=str(exc),
+        ) from exc
 
     response.headers["Location"] = f"/api/v1/rentals/{item.id}"
     return item
@@ -95,7 +109,10 @@ async def update_rental(
     fields = data.model_dump(exclude_unset=True)
 
     if not fields:
-        raise HTTPException(400, "Empty request body")
+        raise HTTPException(
+            status_code=400,
+            detail="Empty request body",
+        )
 
     item = await service.update_rental(
         rental_id,
@@ -105,7 +122,7 @@ async def update_rental(
     )
 
     if item is None:
-        raise HTTPException(404, "Rental not found")
+        raise rental_not_found()
 
     return item
 
@@ -123,6 +140,6 @@ async def delete_rental(
     )
 
     if not deleted:
-        raise HTTPException(404, "Rental not found")
+        raise rental_not_found()
 
     return Response(status_code=204)

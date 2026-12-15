@@ -1,5 +1,7 @@
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class BicycleBase(BaseModel):
@@ -10,6 +12,7 @@ class BicycleBase(BaseModel):
     year: int = Field(ge=2000, le=2026, examples=[2024])
     price_per_day: float = Field(gt=0, le=10000)
     is_available: bool = True
+    description: str | None = None
 
     @field_validator("brand", "model")
     @classmethod
@@ -29,6 +32,7 @@ class BicycleUpdate(BaseModel):
     year: int | None = Field(default=None, ge=2000, le=2026)
     price_per_day: float | None = Field(default=None, gt=0, le=10000)
     is_available: bool | None = None
+    description: str | None = None
 
     @field_validator("brand", "model")
     @classmethod
@@ -41,8 +45,6 @@ class BicyclePublic(BicycleBase):
 
     id: int
 
-from typing import Literal
-
 
 class BicycleQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -52,12 +54,8 @@ class BicycleQuery(BaseModel):
     is_available: bool | None = None
 
     sort: Literal[
-        "brand",
-        "-brand",
-        "year",
-        "-year",
-        "price_per_day",
-        "-price_per_day",
+        "brand", "-brand", "year", "-year",
+        "price_per_day", "-price_per_day",
     ] = "brand"
 
     limit: int = Field(default=20, ge=1, le=100)
@@ -69,3 +67,20 @@ class BicyclePage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+# V2 schemas: price is represented as amount + currency.
+
+class PriceV2(BaseModel):
+    amount: float = Field(gt=0, le=10000)
+    currency: Literal["EUR"] = "EUR"
+
+
+class BicycleV2Public(BaseModel):
+    id: int
+    brand: str
+    model: str
+    year: int
+    price: PriceV2
+    is_available: bool
+    description: str | None = None
