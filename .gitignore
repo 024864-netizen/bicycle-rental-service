@@ -10,5 +10,6 @@ wheels/
 *.log
 *.pyc
 hey.exe
+.env
 # Virtual environments
 .venv

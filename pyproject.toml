@@ -1,3 +1,4 @@
+
 [project]
 name = "lab01"
 version = "0.1.0"
@@ -5,7 +6,50 @@ description = "Bicycle Rental Service — лабораторна робота 1"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "asyncpg>=0.32.0",
+    "email-validator>=2.4.0",
     "fastapi>=0.167.0",
     "httpx>=0.29.0",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "python-multipart>=0.0.34",
+    "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.56.0",
+]
+
+[tool.pytest.ini_options]
+markers = [
+    "migration: tests for Alembic migrations",
+]
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 70
+
+[tool.uv.workspace]
+members = [
+    "consumer-demo",
+    "generated-client",
+]
+
+[dependency-groups]
+dev = [
+    "aiosqlite>=0.22.1",
+    "openapi-python-client>=0.30.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "pytest-randomly>=5.1.0",
+    "respx>=0.23.1",
+    "schemathesis>=4.36.1",
 ]
