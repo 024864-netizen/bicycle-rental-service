@@ -2769,7 +2769,7 @@
             "name": "bicycle_id",
             "required": true,
             "schema": {
-              "maximum": 9223372036854775807,
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "Bicycle Id",
               "type": "integer"

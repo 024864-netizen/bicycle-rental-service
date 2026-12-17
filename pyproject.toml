@@ -22,7 +22,19 @@ dependencies = [
 ]
 
 [tool.pytest.ini_options]
+markers = [
+    "migration: tests for Alembic migrations",
+]
 asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 70
 
 [tool.uv.workspace]
 members = [
@@ -34,5 +46,10 @@ members = [
 dev = [
     "aiosqlite>=0.22.1",
     "openapi-python-client>=0.30.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "pytest-randomly>=5.1.0",
+    "respx>=0.23.1",
     "schemathesis>=4.36.1",
 ]

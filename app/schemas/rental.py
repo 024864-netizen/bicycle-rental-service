@@ -1,5 +1,5 @@
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from pydantic import (
     BaseModel,
@@ -19,13 +19,25 @@ class RentalBase(BaseModel):
 
     @model_validator(mode="after")
     def check_dates(self):
-        if (
-            self.end_date is not None
-            and self.end_date <= self.start_date
-        ):
-            raise ValueError(
-                "Дата завершения должна быть позже даты начала"
-            )
+        if self.end_date is not None:
+            start = self.start_date
+            end = self.end_date
+
+            if start.tzinfo is None:
+                start = start.replace(tzinfo=timezone.utc)
+            else:
+                start = start.astimezone(timezone.utc)
+
+            if end.tzinfo is None:
+                end = end.replace(tzinfo=timezone.utc)
+            else:
+                end = end.astimezone(timezone.utc)
+
+            if end <= start:
+                raise ValueError(
+                    "Дата завершения должна быть позже даты начала"
+                )
+
         return self
 
 

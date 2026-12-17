@@ -18,11 +18,22 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-database_url = os.getenv("DATABASE_URL")
-if not database_url:
-    raise RuntimeError("DATABASE_URL не найден в .env")
+# Для лабораторної використовуємо окрему БД міграцій.
+# Основний DATABASE_URL залишається недоторканим.
+database_url = (
+    os.getenv("MIGRATION_DATABASE_URL")
+    or os.getenv("DATABASE_URL")
+)
 
-config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+if not database_url:
+    raise RuntimeError(
+        "MIGRATION_DATABASE_URL або DATABASE_URL не знайдено."
+    )
+
+config.set_main_option(
+    "sqlalchemy.url",
+    database_url.replace("%", "%%"),
+)
 
 target_metadata = Base.metadata
 
@@ -33,6 +44,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        compare_type=True,
     )
 
     with context.begin_transaction():

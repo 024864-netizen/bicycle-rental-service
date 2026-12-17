@@ -83,7 +83,7 @@ async def list_bicycles_v2(
 async def get_bicycle_v2(
     bicycle_id: Annotated[
         int,
-        Path(ge=1, le=9223372036854775807),
+        Path(ge=1, le=2147483647)
     ],
     service: Service,
 ):

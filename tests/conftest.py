@@ -1,43 +1,51 @@
 ﻿
+import os
+
 import pytest_asyncio
-from sqlalchemy import event
+from dotenv import load_dotenv
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.main import app
 from app.core.database import get_session
 from app.api.deps import get_current_user
 from app.models import Base, User
-from app.repos.rental import _idempotency_records
+from app.repos.rental import _idempotency_records, _deleted_rentals
+
+
+load_dotenv()
 
 
 @pytest_asyncio.fixture
 async def test_database():
-    _idempotency_records.clear()
+    database_url = os.getenv("TEST_DATABASE_URL")
+
+    if not database_url:
+        raise RuntimeError("TEST_DATABASE_URL не задан в .env")
+
+    database_name = make_url(database_url).database
+
+    if database_name != "lib_test":
+        raise RuntimeError(
+            "Тесты разрешено запускать только на базе lib_test"
+        )
 
     engine = create_async_engine(
-        "sqlite+aiosqlite://",
-        poolclass=StaticPool,
+        database_url,
+        echo=False,
+        pool_pre_ping=True,
     )
-
-    @event.listens_for(engine.sync_engine, "connect")
-    def enable_foreign_keys(dbapi_connection, connection_record):
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
 
     TestingSession = async_sessionmaker(
         engine,
         expire_on_commit=False,
     )
 
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-
     state = {"user": None}
 
     async def reset_database():
         _idempotency_records.clear()
+        _deleted_rentals.clear()
 
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.drop_all)
@@ -75,4 +83,5 @@ async def test_database():
         app.dependency_overrides.pop(get_session, None)
         app.dependency_overrides.pop(get_current_user, None)
         _idempotency_records.clear()
+        _deleted_rentals.clear()
         await engine.dispose()

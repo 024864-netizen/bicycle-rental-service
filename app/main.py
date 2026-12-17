@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from app.core.config import settings
-from app.api import bicycles, bicycles_v2, customers, rentals, auth
+from app.api import bicycles, bicycles_v2, customers, rentals, auth, reference
 from app.errors import AppError, problem_response
 
 
@@ -298,3 +298,4 @@ app.include_router(auth.router, prefix="/api/v1")
 
 # API v2
 app.include_router(bicycles_v2.router, prefix="/api/v2")
+app.include_router(reference.router, prefix="/api/v1")

@@ -14,9 +14,10 @@ from app.api.deps import get_current_user
 schema = schemathesis.openapi.from_dict(app.openapi())
 
 
+
 def normalize_data(value):
     if isinstance(value, dict):
-        for key, item in value.items():
+        for key, item in list(value.items()):
             if key.endswith("_id") and isinstance(item, int):
                 value[key] = max(1, min(item, 2147483647))
             elif key == "email" and isinstance(item, str):
@@ -28,8 +29,12 @@ def normalize_data(value):
         end = value.get("end_date")
 
         if isinstance(start, str) and isinstance(end, str):
-            start_dt = datetime.fromisoformat(start.replace("Z", "+00:00"))
-            end_dt = datetime.fromisoformat(end.replace("Z", "+00:00"))
+            start_dt = datetime.fromisoformat(
+                start.replace("Z", "+00:00")
+            )
+            end_dt = datetime.fromisoformat(
+                end.replace("Z", "+00:00")
+            )
 
             if end_dt <= start_dt:
                 value["end_date"] = (
@@ -39,6 +44,7 @@ def normalize_data(value):
     elif isinstance(value, list):
         for item in value:
             normalize_data(item)
+
 
 
 @schema.parametrize()
